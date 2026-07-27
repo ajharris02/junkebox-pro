@@ -6,12 +6,15 @@ import {
   createPlaylist,
   getPlaylistById,
   getPlaylists,
+  getPlaylistsByUserId,
 } from "#db/queries/playlists";
 import { createPlaylistTrack } from "#db/queries/playlists_tracks";
 import { getTracksByPlaylistId } from "#db/queries/tracks";
+import requireUser from "#middleware/requireUser";
+router.use(requireUser);
 
 router.get("/", async (req, res) => {
-  const playlists = await getPlaylists();
+  const playlists = await getPlaylistsByUserId(req.user.id);
   res.send(playlists);
 });
 
@@ -22,7 +25,7 @@ router.post("/", async (req, res) => {
   if (!name || !description)
     return res.status(400).send("Request body requires: name, description");
 
-  const playlist = await createPlaylist(name, description);
+  const playlist = await createPlaylist(name, description, req.user.id);
   res.status(201).send(playlist);
 });
 
@@ -34,16 +37,25 @@ router.param("id", async (req, res, next, id) => {
   next();
 });
 
-router.get("/:id", (req, res) => {
+router.get("/:id", async (req, res) => {
+  if (req.user.id !== req.playlist.user_id) {
+    res.status(403).send();
+  }
   res.send(req.playlist);
 });
 
 router.get("/:id/tracks", async (req, res) => {
+  if (req.user.id !== req.playlist.user_id) {
+    return res.status(403).send();
+  }
   const tracks = await getTracksByPlaylistId(req.playlist.id);
   res.send(tracks);
 });
 
 router.post("/:id/tracks", async (req, res) => {
+  if (req.user.id !== req.playlist.user_id) {
+    return res.status(403).send();
+  }
   if (!req.body) return res.status(400).send("Request body is required.");
 
   const { trackId } = req.body;
