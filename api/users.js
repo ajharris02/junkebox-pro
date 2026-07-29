@@ -11,7 +11,6 @@ usersRouter.post(
   async (req, res) => {
     const { username, password } = req.body;
     const user = await createUser(username, password);
-    console.log("USER:", user);
     const token = createToken({ id: user.id });
     res.status(201).send(token);
   },
@@ -21,10 +20,9 @@ usersRouter.post(
   requireBody(["username", "password"]),
   async (req, res) => {
     const { username, password } = req.body;
-
     const user = await getUserByUsernameAndPassword(username, password);
     if (!user) {
-      res.status(401).send("Invalid email or password");
+      return res.status(400).send("Invalid email or password");
     }
     const token = createToken({ id: user.id });
     res.status(200).send(token);

@@ -5,7 +5,6 @@ export default router;
 import {
   createPlaylist,
   getPlaylistById,
-  getPlaylists,
   getPlaylistsByUserId,
 } from "#db/queries/playlists";
 import { createPlaylistTrack } from "#db/queries/playlists_tracks";
@@ -29,31 +28,35 @@ router.post("/", async (req, res) => {
   res.status(201).send(playlist);
 });
 
-router.param("id", async (req, res, next, id) => {
-  const playlist = await getPlaylistById(id);
-  if (!playlist) return res.status(404).send("Playlist not found.");
-
-  req.playlist = playlist;
-  next();
-});
-
 router.get("/:id", async (req, res) => {
-  if (req.user.id !== req.playlist.user_id) {
-    res.status(403).send();
+  const { id } = req.params;
+  const playlist = await getPlaylistById(id);
+  if (req.user.id !== playlist.user_id) {
+    return res.status(403).send();
   }
-  res.send(req.playlist);
+  res.send(playlist);
 });
 
 router.get("/:id/tracks", async (req, res) => {
-  if (req.user.id !== req.playlist.user_id) {
+  const { id } = req.params;
+  const playlist = await getPlaylistById(id);
+  if (!playlist) {
+    res.status(404).send();
+  }
+  if (req.user.id !== playlist.user_id) {
     return res.status(403).send();
   }
-  const tracks = await getTracksByPlaylistId(req.playlist.id);
+  const tracks = await getTracksByPlaylistId(id);
   res.send(tracks);
 });
 
 router.post("/:id/tracks", async (req, res) => {
-  if (req.user.id !== req.playlist.user_id) {
+  const { id } = req.params;
+  const playlist = await getPlaylistById(id);
+  if (!playlist) {
+    return res.status(404).send();
+  }
+  if (req.user.id !== playlist.user_id) {
     return res.status(403).send();
   }
   if (!req.body) return res.status(400).send("Request body is required.");
@@ -61,6 +64,6 @@ router.post("/:id/tracks", async (req, res) => {
   const { trackId } = req.body;
   if (!trackId) return res.status(400).send("Request body requires: trackId");
 
-  const playlistTrack = await createPlaylistTrack(req.playlist.id, trackId);
+  const playlistTrack = await createPlaylistTrack(playlist.id, trackId);
   res.status(201).send(playlistTrack);
 });
